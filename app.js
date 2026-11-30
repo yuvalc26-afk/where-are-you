@@ -170,6 +170,7 @@ class DemoLink {
     const busy = (on) => this.emit({ ev: 'busy', on });
     const log = (msg) => this.emit({ ev: 'log', msg });
     if (cmd === 'status') return this.status();
+    if (cmd === 'hunt_start' || cmd === 'hunt_stop') return this.hunt(cmd === 'hunt_start');
     busy(true);
     log(`→ ${cmd.toUpperCase()} (demo)`);
     if (cmd === 'ping') this.later(1200, () => { this.link(); this.emit({ ev: 'pong', fw: 1, uptime: 3600, now_unix: Math.floor(Date.now() / 1000), ble_left: this.state.ble ? 1200 : 0, gps_left: 0, batt_mv: 3950, flags: 9 }); busy(false); });
@@ -209,6 +210,34 @@ class DemoLink {
       this.state.dbm = Number(arg);
       this.later(800, () => { this.status(); busy(false); });
     } else busy(false);
+  }
+  // demo search mode: a last-location request every 10 s; the node answers it (the first time without a fix)
+  hunt(on) {
+    const h = this.h || (this.h = {});
+    const ev = (reason) => this.emit({ ev: 'hunt', on: h.on, sent: h.sent, pongs: h.pongs, locs: h.locs, need: 2, period_s: 10, ...(reason ? { reason } : {}) });
+    clearInterval(h.timer);
+    if (!on) { if (h.on) { h.on = false; ev('stopped'); } return; }
+    Object.assign(h, { on: true, sent: 0, pongs: 0, locs: 0 });
+    const tick = () => {
+      h.sent++;
+      this.emit({ ev: 'log', msg: `→ search GET_LAST #${h.sent} (demo)` });
+      ev();
+      this.later(2500, () => {
+        if (!h.on) return;
+        h.pongs++;
+        this.link();
+        if (h.pongs === 1) {
+          this.emit({ ev: 'loc', fresh: false, has_fix: false, job: 3, lat: 0, lon: 0, alt: 0, fix_unix: 0, now_unix: Math.floor(Date.now() / 1000), age: 0,
+            hdop: 99, pdop: 99, vdop: 99, speed: 0, course: 0, ttff: 0, search: 30, used: 0, view: 7, tracked: 3,
+            cn0max: 31, cn0avg: 24, fix_type: 0, quality: 0, uptime: 40, flags: 0x48, rssi: -112, snr: -4, avg: 0, hacc: 0, boot: false });
+        } else this.loc(false);
+        h.locs++;
+        if (h.locs >= 2) { h.on = false; clearInterval(h.timer); ev('done'); } else ev();
+      });
+    };
+    ev();
+    tick();
+    h.timer = setInterval(tick, 10000);
   }
   // demo flight: climb, then circles of ~80 m around the base
   logRec(i) {
@@ -355,10 +384,10 @@ function showLocation(e) {
   if (!e.has_fix) {
     setDetails($('fixDetails'), [
       ['סטטוס', esc(JOB_TEXT[e.job] ?? e.job)],
-      ['לוויינים', `בטווח ראייה ${e.view}, במעקב ${e.tracked} (אין fix)`],
+      ['לוויינים', `<b>${e.view}</b> נראו · ${e.tracked} במעקב · 0 בשימוש (אין fix)`],
       ['אות (C/N0)', `${e.cn0max} / ${e.cn0avg} dB-Hz`],
     ]);
-    log(`אין מיקום: ${JOB_TEXT[e.job] ?? e.job}`);
+    log(`אין מיקום: ${JOB_TEXT[e.job] ?? e.job} · ${e.view} לוויינים נראו`);
     return;
   }
   S.node = { ...e, receivedAt: Date.now() };
@@ -491,9 +520,9 @@ function renderNode(fit) {
     setDetails($('fixDetails'), [
       ['סטטוס', 'עדכון אוטומטי בזמן הטיסה <span class="badge fresh">חי</span>'],
       ['קואורדינטות', `<span id="coordVal">${e.lat.toFixed(7)}, ${e.lon.toFixed(7)}</span>`],
+      ['לוויינים', `<b>${e.used}</b> בשימוש`],
       ['דיוק משוער', `~${fmtAcc(accM(e))} מ׳${e.hacc > 0 ? ' (לפי מקלט ה-GPS)' : ''}`],
       ['גובה', `${e.alt} מ׳`],
-      ['לוויינים בשימוש', e.used],
       ['זמן המדידה', fmtTime(e.fix_unix)],
       ['עדכונים אוטומטיים', e.window_left ? `עוד ${fmtDur(e.window_left)}` : 'הסתיימו'],
     ]);
@@ -506,11 +535,11 @@ function renderNode(fit) {
   setDetails($('fixDetails'), [
     ['סטטוס', `${esc(JOB_TEXT[e.job] ?? e.job)} <span class="badge ${e.fresh ? 'fresh' : ''}">${e.boot ? 'מיקום ראשון אחרי הדלקה' : e.fresh ? 'חדש' : 'שמור'}</span>`],
     ['קואורדינטות', `<span id="coordVal">${e.lat.toFixed(e.hacc > 0 ? 7 : 6)}, ${e.lon.toFixed(e.hacc > 0 ? 7 : 6)}</span>`],
+    ['לוויינים', `<b>${e.used}</b> בשימוש · ${e.view} נראו · ${e.tracked} במעקב`],
     ['דיוק משוער', `~${fmtAcc(accM(e))} מ׳${e.hacc > 0 ? ' (לפי מקלט ה-GPS)' : ''}`],
     ['עדכונים בחיפוש', e.avg ? `${e.avg} (נשלח האחרון)` : '—'],
     ['גובה', `${e.alt} מ׳`],
     ['זמן המדידה', fmtTime(e.fix_unix)],
-    ['לוויינים', `${e.used} בשימוש / ${e.view} בטווח ראייה / ${e.tracked} במעקב`],
     ['אות (C/N0)', `${e.cn0max} / ${e.cn0avg} dB-Hz`],
     ['HDOP / PDOP / VDOP', `${e.hdop} / ${e.pdop} / ${e.vdop}`],
     ['סוג fix', fixType],
@@ -692,6 +721,41 @@ const pingLoop = {
       + `<div>קליטה ב-⁨Where R U?⁩: ציון ממוצע ${avg(this.down)}${l ? ` · אחרון <bdi dir="ltr">${Math.round(l.down_rssi)} dBm</bdi>` : ''}</div>`
       + `<div>קליטה ב-⁨I_M_Here⁩: ציון ממוצע ${avg(this.up)}${l ? ` · אחרון <bdi dir="ltr">${Math.round(l.up_rssi)} dBm</bdi>` : ''}</div>`
       + rf.html();
+  },
+};
+
+// ================================================================ search mode
+// Runs in Where R U? itself (hunt_start / hunt_stop): a bare last-location request (4 bytes) every 10 s until
+// I_M_Here answers twice, with or without a fix, or until stopped here. The "hunt" events only mirror its state.
+const HUNT_BTN = 'חיפוש: בקשת מיקום כל 10 ש׳ עד 2 תשובות ▶';
+const hunt = {
+  on: false, startTimer: null,
+  start() {
+    if (!S.link) { log('אין חיבור ל-⁨Where R U?⁩'); return; }
+    if (pingLoop.running) { log('פינג רצוף פועל: לעצור אותו קודם'); return; }
+    if (flight.running) { log('הורדת לוג פועלת: לעצור אותה קודם'); return; }
+    send('hunt_start');
+    clearTimeout(this.startTimer);
+    this.startTimer = setTimeout(() => log('✗ ⁨Where R U?⁩ לא הגיב לפקודת החיפוש: צריך לעדכן לו קושחה'), 5000);
+  },
+  stop() { if (this.on) send('hunt_stop'); },
+  onEvent(e) {
+    clearTimeout(this.startTimer);
+    const wasOn = this.on;
+    this.on = e.on;
+    $('btnHunt').classList.toggle('on', e.on);
+    $('btnHunt').textContent = e.on ? 'עצור חיפוש ■' : HUNT_BTN;
+    $('huntStats').hidden = false;
+    const state = e.on ? 'פועל' : e.reason === 'done' ? `✓ הסתיים: התקבלו ${e.need} תשובות מיקום` : 'נעצר';
+    $('huntStats').innerHTML = `<div><b>חיפוש ${state}</b></div>`
+      + `<div>נשלחו ${e.sent} בקשות · תשובות מיקום ${e.locs}/${e.need}</div>`;
+    if (!wasOn && e.on) log(`▶ חיפוש התחיל: בקשת מיקום כל ${e.period_s} ש׳ עד ${e.need} תשובות`);
+    if (wasOn && !e.on) log(e.reason === 'done' ? `✓ החיפוש הסתיים: התקבלו ${e.locs} תשובות מיקום` : '■ החיפוש נעצר');
+  },
+  reset() {
+    this.on = false;
+    $('btnHunt').classList.remove('on');
+    $('btnHunt').textContent = HUNT_BTN;
   },
 };
 
@@ -1094,6 +1158,9 @@ function onEvent(e) {
     case 'log_data':
       flight.settle(e);
       break;
+    case 'hunt':
+      hunt.onEvent(e);
+      break;
   }
 }
 
@@ -1175,6 +1242,7 @@ function onClosed(link) {
   failAllPending('החיבור ל-⁨Where R U?⁩ נותק');
   pingLoop.stop('החיבור נותק');
   flight.stop('החיבור נותק');
+  hunt.reset();
 }
 
 async function send(cmd) {
@@ -1218,7 +1286,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-25.2055';
+const APP_VERSION = '2026-11-30.1446';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
@@ -1239,9 +1307,10 @@ function init() {
   };
   $('btnUsb').onclick = () => connect(SerialLink);
   $('btnDemo').onclick = () => connect(DemoLink);
-  $('btnDisconnect').onclick = () => { pingLoop.stop('נותק ידנית'); flight.stop('נותק ידנית'); S.link?.disconnect(); };
+  $('btnDisconnect').onclick = async () => { pingLoop.stop('נותק ידנית'); flight.stop('נותק ידנית'); if (hunt.on) await send('hunt_stop'); S.link?.disconnect(); };
   // leaving or reloading the page ends the loop (a reload always starts with it off)
-  window.addEventListener('pagehide', () => { pingLoop.stop(); flight.stop(); });
+  window.addEventListener('pagehide', () => { pingLoop.stop(); flight.stop(); hunt.stop(); });
+  $('btnHunt').onclick = () => (hunt.on ? hunt.stop() : hunt.start());
   $('btnFit').onclick = fitBoth;
   $('btnMe').onclick = () => {
     S.following = !S.following;
@@ -1266,6 +1335,7 @@ function init() {
   $('power').onchange = (e) => send(`power ${e.target.value}`);
   $('btnPingLoop').onclick = () => {
     if (flight.running) { log('הורדת לוג פועלת: לעצור אותה קודם'); return; }
+    if (hunt.on) { log('חיפוש פועל: לעצור אותו קודם'); return; }
     if (pingLoop.running) pingLoop.stop(); else pingLoop.start();
   };
   $('btnFlightGet').onclick = () => (flight.running ? flight.stop('נעצר ידנית') : flight.start());

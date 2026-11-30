@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a">
   <title>Where R U?</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=2026-11-25.2055">
+  <link rel="stylesheet" href="style.css?v=2026-11-30.1446">
 </head>
 <body>
   <header class="topbar">
@@ -63,6 +63,8 @@
             <button data-cmd="ping">פינג / בדיקת קשר</button>
             <button id="btnPingLoop" class="loop" type="button">פינג רצוף ▶</button>
           </div>
+          <button id="btnHunt" class="hunt" type="button">חיפוש: בקשת מיקום כל 10 ש׳ עד 2 תשובות ▶</button>
+          <div id="huntStats" class="ping-stats" hidden></div>
           <div id="linkQ" class="linkq">
             <div class="q-row"><span class="q-dir">קליטה ב-<bdi>Where R U?</bdi></span><span id="qDown" class="q-val">—</span><span id="qDownScore" class="q-score">–</span></div>
             <div class="q-row"><span class="q-dir">קליטה ב-<bdi>I_M_Here</bdi></span><span id="qUp" class="q-val">—</span><span id="qUpScore" class="q-score">–</span></div>
@@ -179,6 +181,6 @@
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=2026-11-25.2055"></script>
+  <script src="app.js?v=2026-11-30.1446"></script>
 </body>
 </html>

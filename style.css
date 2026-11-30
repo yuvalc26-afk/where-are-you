@@ -137,6 +137,7 @@ button[data-cmd].ok::after { content: " ✓"; }
 button[data-cmd].fail::after { content: " ✗"; }
 /* continuous ping toggle, link quality per direction */
 button.loop { flex: none; width: 128px; background: var(--bg); }
+button.hunt.on { background: #7c3aed; border-color: #6d28d9; color: #fff; animation: pulse 1s ease-in-out infinite; }
 button.loop.on { background: #7c3aed; border-color: #6d28d9; color: #fff; animation: pulse 1s ease-in-out infinite; }
 .linkq { display: grid; gap: 4px; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .q-row { display: flex; align-items: center; gap: 8px; }
