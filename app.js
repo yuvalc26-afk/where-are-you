@@ -385,7 +385,7 @@ function showLocation(e) {
   if (!e.has_fix) {
     setDetails($('fixDetails'), [
       ['סטטוס', esc(JOB_TEXT[e.job] ?? e.job)],
-      ['לוויינים', `<b>${e.view}</b> נראו · ${e.tracked} במעקב · 0 בשימוש (אין fix)`],
+      ['לוויינים / HDOP', `<b>${e.view}</b> נראו · ${e.tracked} במעקב · 0 בשימוש · HDOP — (אין fix עדיין)`],
       ['אות (C/N0)', `${e.cn0max} / ${e.cn0avg} dB-Hz`],
     ]);
     log(`אין מיקום: ${JOB_TEXT[e.job] ?? e.job} · ${e.view} לוויינים נראו`);
@@ -521,7 +521,7 @@ function renderNode(fit) {
     setDetails($('fixDetails'), [
       ['סטטוס', 'עדכון אוטומטי בזמן הטיסה <span class="badge fresh">חי</span>'],
       ['קואורדינטות', `<span id="coordVal">${e.lat.toFixed(7)}, ${e.lon.toFixed(7)}</span>`],
-      ['לוויינים', `<b>${e.used}</b> בשימוש`],
+      ['לוויינים / HDOP', `<b>${e.used}</b> בשימוש · HDOP לא נשלח בעדכון האוטומטי (נשמר בלוג הטיסה)`],
       ['דיוק משוער', `~${fmtAcc(accM(e))} מ׳${e.hacc > 0 ? ' (לפי מקלט ה-GPS)' : ''}`],
       ['גובה', `${e.alt} מ׳`],
       ['זמן המדידה', fmtTime(e.fix_unix)],
@@ -1290,7 +1290,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1500';
+const APP_VERSION = '2026-11-30.1708';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
