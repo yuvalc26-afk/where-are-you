@@ -411,7 +411,7 @@ function showPos(e) {
   renderNode(first);
   const n = flightPts.add(e);
   flashFresh();
-  log(`📡 #${n} ${e.lat.toFixed(6)}, ${e.lon.toFixed(6)} · גובה ${e.alt} מ׳ · דיוק ~${fmtAcc(accM(e))} מ׳${e.window_left ? ` · עוד ${fmtDur(e.window_left)} של עדכונים` : ''}`);
+  log(`📡 #${n} ${e.lat.toFixed(6)}, ${e.lon.toFixed(6)} · גובה ${e.alt} מ׳ · דיוק ~${fmtAcc(accM(e))} מ׳${e.hdop > 0 ? ` · HDOP ${e.hdop}` : ''}${e.window_left ? ` · עוד ${fmtDur(e.window_left)} של עדכונים` : ''}`);
 }
 
 // Countdown of I_M_Here's flight window (first 5 minutes after power-on). Every message that carries the
@@ -464,7 +464,7 @@ const flightPts = {
   add(e) {
     const p = {
       n: this.pts.length + 1, lat: e.lat, lon: e.lon, alt: e.alt, acc: accM(e), used: e.used,
-      at: Date.now(), boot: !!e.boot,
+      hdop: e.hdop > 0 ? e.hdop : null, at: Date.now(), boot: !!e.boot,
     };
     this.pts.push(p);
     this.dot(p);
@@ -485,7 +485,7 @@ const flightPts = {
       + `<td><span class="pt-badge">${p.n}</span></td>`
       + `<td>${new Date(p.at).toLocaleTimeString('he-IL', { hour12: false })}${p.boot ? ' ⭐' : ''}</td>`
       + `<td class="ltr">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</td>`
-      + `<td>${p.alt} מ׳</td><td>±${fmtAcc(p.acc)} מ׳</td><td>${p.used}</td></tr>`).join('');
+      + `<td>${p.alt} מ׳</td><td>±${fmtAcc(p.acc)} מ׳</td><td>${p.used}</td><td>${p.hdop ?? '—'}</td></tr>`).join('');
   },
   focus(n) {
     const p = this.pts.find((q) => q.n === n);
@@ -511,9 +511,9 @@ const flightPts = {
     log('רשימת המיקומים מהטיסה נמחקה');
   },
   csv() {
-    const rows = this.pts.map((p) => [p.n, new Date(p.at).toISOString(), p.lat.toFixed(7), p.lon.toFixed(7), p.alt, p.acc.toFixed(2), p.used].join(','));
+    const rows = this.pts.map((p) => [p.n, new Date(p.at).toISOString(), p.lat.toFixed(7), p.lon.toFixed(7), p.alt, p.acc.toFixed(2), p.used, p.hdop ?? ''].join(','));
     flight.save(`IMHere_points_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.csv`,
-      `n,received_utc,lat,lon,alt_m,acc_m,sats\n${rows.join('\n')}\n`, 'text/csv');
+      `n,received_utc,lat,lon,alt_m,acc_m,sats,hdop\n${rows.join('\n')}\n`, 'text/csv');
   },
 };
 
@@ -523,7 +523,7 @@ function renderNode(fit) {
     setDetails($('fixDetails'), [
       ['סטטוס', 'עדכון אוטומטי בזמן הטיסה <span class="badge fresh">חי</span>'],
       ['קואורדינטות', `<span id="coordVal">${e.lat.toFixed(7)}, ${e.lon.toFixed(7)}</span>`],
-      ['לוויינים / HDOP', `<b>${e.used}</b> בשימוש · HDOP לא נשלח בעדכון האוטומטי (נשמר בלוג הטיסה)`],
+      ['לוויינים / HDOP', `<b>${e.used}</b> בשימוש · HDOP ${e.hdop > 0 ? `<b>${e.hdop}</b>` : '— (קושחה ישנה ב-⁨I_M_Here⁩)'}`],
       ['דיוק משוער', `~${fmtAcc(accM(e))} מ׳${e.hacc > 0 ? ' (לפי מקלט ה-GPS)' : ''}`],
       ['גובה', `${e.alt} מ׳`],
       ['זמן המדידה', fmtTime(e.fix_unix)],
@@ -1098,12 +1098,19 @@ const CLEAR_BTN = $('btnClearMem') ? $('btnClearMem').innerHTML : '';
 const clearMem = {
   pending: false, timer: null,
   ask() {
-    if (!S.link) { log('אין חיבור ל-⁨Where R U?⁩'); return; }
     if (this.pending) { log('⏳ עדיין ממתין לאישור המחיקה'); return; }
-    if (flight.running || pingLoop.running || hunt.on) { log('לעצור קודם הורדת לוג / פינג רצוף / חיפוש'); return; }
     const dlg = $('clearDlg');
+    const linked = !!S.link;
+    $('clearDlgNode').disabled = !linked;
+    $('clearDlgNoLink').hidden = linked;
     dlg.returnValue = '';
-    dlg.onclose = () => { if (dlg.returnValue === 'ok') this.send(); else log('מחיקת הזיכרון בוטלה'); };
+    dlg.onclose = () => {
+      if (dlg.returnValue === 'all') {
+        if (flight.running || pingLoop.running || hunt.on) { log('לעצור קודם הורדת לוג / פינג רצוף / חיפוש'); return; }
+        this.send();
+      } else if (dlg.returnValue === 'browser') this.wipeBrowser('🗑 הזיכרון בדפדפן נמחק (ב-⁨I_M_Here⁩ לא נגעתי)');
+      else log('מחיקת הזיכרון בוטלה');
+    };
     dlg.showModal();
   },
   async send() {
@@ -1122,6 +1129,9 @@ const clearMem = {
     b.classList.remove('pending');
     b.innerHTML = CLEAR_BTN;
     if (!ok) { log(`✗ מחיקת הזיכרון: ${why}`); return; }
+    this.wipeBrowser('🗑 זיכרון המיקום נמחק ב-⁨I_M_Here⁩ ובדפדפן');
+  },
+  wipeBrowser(msg) {
     S.node = null;
     try { localStorage.removeItem('lastNode'); } catch { /* storage unavailable */ }
     nodeMarker.remove(); nodeCircle.remove(); joinLine.remove();
@@ -1134,7 +1144,7 @@ const clearMem = {
     $('bearing').textContent = '';
     $('btnNavigate').hidden = true;
     $('arrow').classList.add('unknown');
-    log('🗑 זיכרון המיקום נמחק ב-⁨I_M_Here⁩ ובדפדפן');
+    log(msg);
   },
 };
 
@@ -1340,7 +1350,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1728';
+const APP_VERSION = '2026-11-30.1750';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;

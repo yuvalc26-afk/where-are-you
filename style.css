@@ -247,3 +247,8 @@ button.danger.pending { opacity: 0.7; }
 .confirm-dlg .dlg-note { font-size: 0.9em; opacity: 0.8; }
 .dlg-actions { display: flex; gap: 10px; justify-content: flex-start; margin-top: 14px; }
 .dlg-actions button { flex: 1; }
+button.danger-soft { background: transparent; border-color: var(--bad); color: var(--bad); }
+.dlg-actions { flex-wrap: wrap; }
+.dlg-actions button:disabled { opacity: 0.4; }
+.dlg-actions { flex-direction: column-reverse; }
+.dlg-actions button { flex: none; width: 100%; }
