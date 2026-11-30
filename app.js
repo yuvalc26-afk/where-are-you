@@ -188,13 +188,15 @@ class DemoLink {
       const start = Math.floor(Date.now() / 1000) - 1800;
       this.later(1500, () => {
         this.link();
-        this.emit({ ev: 'log_info', rec_size: 15, per_chunk: 16, window_left: 0, cur: { count: 300, start, span: 299 },
-          prev: { count: 184, start: start - 86400, span: 190 }, chunk_ms: 15300, first_chunk_ms: 19400 });
+        const flights = [300, 184, 297, 0, 260, 120, 300].map((count, which) => ({
+          which, count, start: count ? start - which * 86400 - which * 3700 : 0, span: count ? count - 1 : 0,
+        }));
+        this.emit({ ev: 'log_info', rec_size: 15, per_chunk: 16, window_left: 0, flights, chunk_ms: 15300, first_chunk_ms: 19400 });
         busy(false);
       });
     } else if (cmd === 'log_get') {
       const [, w, first, stride, count] = line.split(' ').map(Number);
-      const total = w ? 184 : 300;
+      const total = [300, 184, 297, 0, 260, 120, 300][w] || 0;
       const bytes = [];
       let n = 0;
       for (let i = first; n < count && i < total; i += stride, n++) bytes.push(...this.logRec(i));
@@ -923,7 +925,6 @@ const rf = {
 // I_M_Here stores one position per second during the first 5 minutes after power-on (14 bytes each).
 // Download: one LOG_GET per chunk of up to 16 positions (~13 s on air at SF12); Where R U? uses a short
 // preamble while the transfer runs, so each chunk is ~15 s. Fewer points (every N s) = proportionally faster.
-const FLIGHT_STRIDES = [1, 2, 5, 10, 30];
 const flight = {
   info: null, running: false, which: 0, stride: 1, recs: [], next: 0, total: 0, startUnix: 0, fails: 0,
   waiter: null, timer: null, t0: 0, got: 0,
@@ -935,19 +936,44 @@ const flight = {
     if (!c || !this.info) return 0;
     return (this.info.first_chunk_ms + (c - 1) * this.info.chunk_ms) / 1000;
   },
+  // I_M_Here FW 7+ lists up to 10 flights (newest first); older firmware sends cur / prev only
+  flightsOf(e) {
+    return e.flights || [{ which: 0, ...e.cur }, { which: 1, ...e.prev }];
+  },
+  // short date for the list: 25.11 13:01
+  when(f) {
+    if (!f.start) return 'שעה לא ידועה';
+    const d = new Date(f.start * 1000);
+    const p2 = (n) => String(n).padStart(2, '0');
+    return `${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  },
+  flightName(f) { return f.which === 0 ? `נוכחית · ${this.when(f)}` : this.when(f); },
   onInfo(e) {
-    this.info = e;
-    const row = (name, l) => {
-      if (!l.count) return `<div><b>${name}:</b> ריק</div>`;
-      const est = FLIGHT_STRIDES.map((s) => `<td>${s === 1 ? 'כל שנייה' : `כל ${s} ש׳`}</td><td>${Math.ceil(l.count / s)} נק׳</td><td>~${fmtDur(this.estimateS(l.count, s))}</td>`);
-      return `<div><b>${name}:</b> ${l.count} נקודות · ${fmtDur(l.span)} · ${(l.count * e.rec_size / 1024).toFixed(1)} KB`
-        + `${l.start ? ` · התחיל ${fmtTime(l.start)}` : ''}</div>`
-        + `<table>${est.map((r) => `<tr>${r}</tr>`).join('')}</table>`;
-    };
+    this.info = { ...e, flights: this.flightsOf(e) };
+    const fl = this.info.flights;
+    const sel = $('flightWhich');
+    const keep = sel.value;
+    sel.innerHTML = fl.filter((f) => f.count).map((f) => `<option value="${f.which}">${esc(this.flightName(f))} · ${fmtDur(f.span)}</option>`).join('')
+      || '<option value="0">אין לוגים</option>';
+    if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    this.renderInfo();
+    const n = fl.filter((f) => f.count).length;
+    log(`לוג טיסה: ${n} הקלטות שמורות ב-⁨I_M_Here⁩`);
+  },
+  renderInfo() {
+    const e = this.info;
+    if (!e) return;
+    const stride = Number($('flightStride').value) || 1;
+    const sel = Number($('flightWhich').value);
+    const rows = e.flights.map((f) => (f.count
+      ? `<tr class="${f.which === sel ? 'sel' : ''}" data-which="${f.which}"><td>${f.which === 0 ? '⏺' : f.which}</td>`
+        + `<td>${this.when(f)}</td><td>${fmtDur(f.span)}</td><td>${f.count}</td>`
+        + `<td>~${fmtDur(this.estimateS(f.count, stride))}</td></tr>`
+      : `<tr class="empty"><td>${f.which === 0 ? '⏺' : f.which}</td><td colspan="4">${f.which === 0 ? 'ההדלקה הנוכחית: עוד לא נרשם מיקום' : 'ריק'}</td></tr>`)).join('');
     $('flightInfo').innerHTML = (e.window_left ? `<div>⏺ עדיין מקליט, עוד ${fmtDur(e.window_left)} (הורדה עכשיו תביא את מה שנרשם עד עכשיו)</div>` : '')
-      + row('ההדלקה הנוכחית', e.cur) + row('ההדלקה הקודמת', e.prev);
+      + `<table class="flight-list"><thead><tr><th>#</th><th>הדלקה</th><th>משך</th><th>נק׳</th><th>הורדה</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<div class="muted">זמן הורדה לפי צפיפות ${stride === 1 ? 'כל שנייה' : `כל ${stride} ש׳`} · לחיצה על שורה בוחרת אותה</div>`;
     $('flightInfo').hidden = false;
-    log(`לוג טיסה: נוכחי ${e.cur.count} נקודות, קודם ${e.prev.count}`);
   },
 
   async start() {
@@ -955,12 +981,13 @@ const flight = {
     if (!this.info) { log('קודם ללחוץ "בדוק גודל וזמן הורדה"'); return; }
     if (cmdState.log_info?.pending) { log('⏳ ממתין לתשובה על הגודל'); return; }
     const which = Number($('flightWhich').value), stride = Number($('flightStride').value);
-    const count = (which ? this.info.prev : this.info.cur).count;
+    const entry = this.info.flights.find((f) => f.which === which) || { count: 0, start: 0 };
+    const count = entry.count;
     if (!count) { log('הלוג הזה ריק'); return; }
     const resume = this.which === which && this.stride === stride && this.recs.length && this.next < this.total;
     if (!resume) {
       Object.assign(this, { which, stride, recs: [], next: 0, total: Math.ceil(count / stride) });
-      this.startUnix = (which ? this.info.prev : this.info.cur).start;
+      this.startUnix = entry.start;
     }
     pingLoop.stop('הורדת לוג');
     this.running = true;
@@ -970,7 +997,7 @@ const flight = {
     $('btnFlightGet').classList.add('on');
     $('btnFlightGet').textContent = 'עצור הורדה ■';
     $('flightProgress').hidden = false;
-    log(`⬇ ${resume ? 'ממשיך' : 'מוריד'} לוג (${which ? 'קודם' : 'נוכחי'}), ${this.total} נקודות, ~${fmtDur(this.estimateS(count - this.next * stride, stride))}`);
+    log(`⬇ ${resume ? 'ממשיך' : 'מוריד'} לוג (${esc(this.flightName(entry))}), ${this.total} נקודות, ~${fmtDur(this.estimateS(count - this.next * stride, stride))}`);
     this.progress();
     while (this.running && this.next < this.total) {
       const n = Math.min(this.info.per_chunk, this.total - this.next);
@@ -1359,7 +1386,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1813';
+const APP_VERSION = '2026-11-30.1845';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
@@ -1412,6 +1439,14 @@ function init() {
     if (pingLoop.running) pingLoop.stop(); else pingLoop.start();
   };
   $('btnFlightGet').onclick = () => (flight.running ? flight.stop('נעצר ידנית') : flight.start());
+  $('flightWhich').onchange = () => flight.renderInfo();
+  $('flightStride').onchange = () => flight.renderInfo();
+  $('flightInfo').onclick = (ev) => {
+    const tr = ev.target.closest('tr[data-which]');
+    if (!tr) return;
+    $('flightWhich').value = tr.dataset.which;
+    flight.renderInfo();
+  };
   $('btnClearMem').onclick = () => clearMem.ask();
   $('btnGpx').onclick = () => flight.gpx();
   $('btnCsv').onclick = () => flight.csv();

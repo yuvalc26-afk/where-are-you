@@ -257,3 +257,12 @@ button.danger-soft { background: transparent; border-color: var(--bad); color: v
 .dlg-actions button:disabled { opacity: 0.4; }
 .dlg-actions { flex-direction: column-reverse; }
 .dlg-actions button { flex: none; width: 100%; }
+
+/* flight log list: one row per stored power-on */
+.flight-list { width: 100%; border-collapse: collapse; margin: 6px 0 2px; font-size: 0.92em; }
+.flight-list th, .flight-list td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
+.flight-list tbody tr[data-which] { cursor: pointer; }
+.flight-list tbody tr[data-which]:hover { background: rgba(37, 99, 235, 0.08); }
+.flight-list tr.sel { background: rgba(37, 99, 235, 0.16); font-weight: 600; }
+.flight-list tr.empty td { opacity: 0.55; }
+#flightInfo { overflow-x: auto; }
