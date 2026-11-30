@@ -735,7 +735,7 @@ const pingLoop = {
 // I_M_Here answers twice, with or without a fix, or until stopped here. The "hunt" events only mirror its state.
 const HUNT_BTN = 'חיפוש: בקשת מיקום כל 10 ש׳ עד 2 תשובות ▶';
 const hunt = {
-  on: false, startTimer: null,
+  on: false, startTimer: null, greenTimer: null,
   start() {
     if (!S.link) { log('אין חיבור ל-⁨Where R U?⁩'); return; }
     if (pingLoop.running) { log('פינג רצוף פועל: לעצור אותו קודם'); return; }
@@ -749,8 +749,13 @@ const hunt = {
     clearTimeout(this.startTimer);
     const wasOn = this.on;
     this.on = e.on;
-    $('btnHunt').classList.toggle('on', e.on);
-    $('btnHunt').textContent = e.on ? 'עצור חיפוש ■' : HUNT_BTN;
+    const b = $('btnHunt');
+    const got = e.locs > 0 || e.pongs > 0;   // any answer: a reply to our request or an automatic push
+    clearTimeout(this.greenTimer);
+    b.classList.toggle('on', e.on);
+    b.classList.toggle('got', got);
+    if (!e.on && got) this.greenTimer = setTimeout(() => b.classList.remove('got'), RESULT_SHOW_MS);
+    b.textContent = e.on ? 'עצור חיפוש ■' : HUNT_BTN;
     $('huntStats').hidden = false;
     const state = e.on ? 'פועל' : e.reason === 'done' ? `✓ הסתיים: התקבלו ${e.need} תשובות מיקום` : 'נעצר';
     $('huntStats').innerHTML = `<div><b>חיפוש ${state}</b></div>`
@@ -760,7 +765,8 @@ const hunt = {
   },
   reset() {
     this.on = false;
-    $('btnHunt').classList.remove('on');
+    clearTimeout(this.greenTimer);
+    $('btnHunt').classList.remove('on', 'got');
     $('btnHunt').textContent = HUNT_BTN;
   },
 };
@@ -1353,7 +1359,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1757';
+const APP_VERSION = '2026-11-30.1813';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;

@@ -136,9 +136,14 @@ button[data-cmd].pending::after { content: " ⏳"; }
 button[data-cmd].ok::after { content: " ✓"; }
 button[data-cmd].fail::after { content: " ✗"; }
 /* continuous ping toggle, link quality per direction */
-button.loop { flex: none; width: 128px; background: var(--bg); }
-button.hunt.on { background: #7c3aed; border-color: #6d28d9; color: #fff; animation: pulse 1s ease-in-out infinite; }
-button.loop.on { background: #7c3aed; border-color: #6d28d9; color: #fff; animation: pulse 1s ease-in-out infinite; }
+button.loop { flex: none; width: 128px; }
+/* search + continuous ping: blue when idle */
+button.hunt, button.loop { background: #2563eb; border-color: #2563eb; color: #fff; transition: background .2s, border-color .2s; }
+/* search: yellow while waiting, green as soon as one answer arrived (and for a while after it finished) */
+button.hunt.on { background: #facc15; border-color: #eab308; color: #422006; animation: pulse 1s ease-in-out infinite; }
+button.hunt.got { background: #16a34a; border-color: #15803d; color: #fff; }
+/* continuous ping: green while it runs */
+button.loop.on { background: #16a34a; border-color: #15803d; color: #fff; animation: pulse 1s ease-in-out infinite; }
 .linkq { display: grid; gap: 4px; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .q-row { display: flex; align-items: center; gap: 8px; }
 .q-dir { width: 128px; flex: none; color: var(--muted); font-size: 13px; }
