@@ -582,6 +582,9 @@ const CMD_OF = { PING: 'ping', GET_LAST: 'get_last', GPS_FIX: 'gps_fix', BLE_ON:
 // Until Where R U? transmits (it may still be busy with a previous command); after that its own
 // "sent" event gives the exact wait: worst-case answer time + ~2.8 s, then it reports failed.
 const CMD_TIMEOUT_S = 30;
+// "Check GPS now": search up to 2 minutes, report the first fix (no further updating)
+const GPS_TIMEOUT_S = 120;
+const GPS_SETTLE_S = 0;
 const BLE_SLACK_S = 2;      // event delivery over BLE
 const RESULT_SHOW_MS = 10000;
 const cmdState = {};       // cmd -> { pending, timer, reset }
@@ -1182,12 +1185,12 @@ function onEvent(e) {
       else if (CMD_OF[e.cmd]) cmdDone(CMD_OF[e.cmd], false, '⁨I_M_Here⁩ לא ענה');
       break;
     case 'ack': {
-      const win = Number($('gpsWindow').value);
+      const win = GPS_SETTLE_S;
       const extra = e.cmd === 'GPS_FIX' ? ` · מחפש עד ${e.param} ש׳${win ? `, אחרי המיקום הראשון מעדכן עוד ${win} ש׳` : ''}, התוצאה תגיע לבד`
         : e.cmd === 'BLE_ON' ? (e.param ? ` · BLE דולק ל-${e.param} דק׳` : ' · BLE דולק עד כיבוי') : '';
       log(`✓ ${e.cmd} ${e.status === 0 ? 'אושר' : 'נדחה'}${extra}`);
       // GPS check stays yellow until the search result is pushed
-      if (e.cmd === 'GPS_FIX') { if (e.status === 0) cmdExtend('gps_fix', e.param + Number($('gpsWindow').value) + 60); else cmdDone('gps_fix', false, 'נדחה'); }
+      if (e.cmd === 'GPS_FIX') { if (e.status === 0) cmdExtend('gps_fix', e.param + GPS_SETTLE_S + 60); else cmdDone('gps_fix', false, 'נדחה'); }
       else if (e.cmd === 'CLEAR') clearMem.done(e.status === 0);
       else if (CMD_OF[e.cmd]) cmdDone(CMD_OF[e.cmd], e.status === 0, 'נדחה');
       break;
@@ -1350,7 +1353,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1750';
+const APP_VERSION = '2026-11-30.1755';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
@@ -1389,9 +1392,9 @@ function init() {
       if (cmdState[c]?.pending) { log('⏳ עדיין ממתין לתשובה, לא נשלח שוב'); return; }
       if (c === 'ping' && pingLoop.running) { log('פינג רצוף פועל, הפינג הבודד לא נשלח'); return; }
       if (flight.running) { log('הורדת לוג פועלת: לעצור אותה קודם'); return; }
-      const settle = Number($('gpsWindow').value);
-      cmdStart(c, c === 'gps_fix' ? Number($('gpsTimeout').value) + settle + 60 : CMD_TIMEOUT_S);
-      const line = c === 'gps_fix' ? `gps_fix ${$('gpsTimeout').value} ${settle}`
+      const settle = GPS_SETTLE_S;
+      cmdStart(c, c === 'gps_fix' ? GPS_TIMEOUT_S + settle + 60 : CMD_TIMEOUT_S);
+      const line = c === 'gps_fix' ? `gps_fix ${GPS_TIMEOUT_S} ${settle}`
         : c === 'ble_on' ? `ble_on ${$('bleMinutes').value}` : c;
       if (!(await send(line))) cmdDone(c, false, 'לא נשלח ל-⁨Where R U?⁩');
     };
