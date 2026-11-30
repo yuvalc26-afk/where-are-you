@@ -1353,7 +1353,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1755';
+const APP_VERSION = '2026-11-30.1757';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
@@ -1430,4 +1430,23 @@ function init() {
   else autoConnect();
 }
 
+// GitHub Pages lets the browser cache index.html for 10 minutes, so after an update a plain refresh can
+// still show the old page. Ask the server for the newest index.html (bypassing the cache); if it points
+// to another version, refill the cache and reload once. Checked at start and whenever the tab comes back.
+async function checkForUpdate() {
+  if (location.protocol === 'file:' || location.hostname === 'localhost') return;
+  try {
+    const r = await fetch(`./?check=${Date.now()}`, { cache: 'no-store' });
+    const ver = (await r.text()).match(/app\.js\?v=([\w.-]+)/)?.[1];
+    if (!ver || ver === APP_VERSION) return;
+    if (sessionStorage.getItem('reloadedFor') === ver) return;   // never loop
+    sessionStorage.setItem('reloadedFor', ver);
+    await Promise.all(['./', 'index.html'].map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
+    if (pingLoop.running || hunt.on || flight.running || clearMem.pending) return;   // don't cut a running job
+    location.reload();
+  } catch { /* offline: keep running */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+
 init();
+checkForUpdate();
