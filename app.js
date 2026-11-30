@@ -1386,7 +1386,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1845';
+const APP_VERSION = '2026-11-30.1856';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
