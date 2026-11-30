@@ -186,7 +186,7 @@ class DemoLink {
       const start = Math.floor(Date.now() / 1000) - 1800;
       this.later(1500, () => {
         this.link();
-        this.emit({ ev: 'log_info', rec_size: 14, per_chunk: 16, window_left: 0, cur: { count: 300, start, span: 299 },
+        this.emit({ ev: 'log_info', rec_size: 15, per_chunk: 16, window_left: 0, cur: { count: 300, start, span: 299 },
           prev: { count: 184, start: start - 86400, span: 190 }, chunk_ms: 15300, first_chunk_ms: 19400 });
         busy(false);
       });
@@ -241,7 +241,7 @@ class DemoLink {
   }
   // demo flight: climb, then circles of ~80 m around the base
   logRec(i) {
-    const b = new DataView(new ArrayBuffer(14));
+    const b = new DataView(new ArrayBuffer(15));
     const a = i / 25, r = Math.min(80, i * 2);
     b.setUint16(0, i, true);
     b.setInt32(2, Math.round((this.base.lat + (r * Math.sin(a)) / 110540) * 1e7), true);
@@ -249,6 +249,7 @@ class DemoLink {
     b.setInt16(10, Math.round((18 + Math.min(60, i)) * 10), true);
     b.setUint8(12, 7 + (i % 5));
     b.setUint8(13, 21);
+    b.setUint8(14, 6 + (i % 4));
     return Array.from(new Uint8Array(b.buffer));
   }
   disconnect() { this.onClose(); }
@@ -971,7 +972,7 @@ const flight = {
       }
       this.fails = 0;
       if (!e.n) { this.total = this.next; break; }  // the log is shorter than announced
-      this.recs.push(...this.decode(e.hex));
+      this.recs.push(...this.decode(e.hex, e.n));
       this.next += e.n;
       this.got += e.n;
       this.progress();
@@ -1023,15 +1024,18 @@ const flight = {
     }
     $('flightProgress').querySelector('.txt').textContent = `${this.recs.length} / ${this.total} נקודות (${pct}%)${left}`;
   },
-  decode(hex) {
+  // Records are 15 bytes (14 from I_M_Here firmware older than v4, without HDOP): the size is length / count
+  decode(hex, n) {
     const out = [];
     const b = new Uint8Array(hex.length / 2);
     for (let i = 0; i < b.length; i++) b[i] = parseInt(hex.substr(2 * i, 2), 16);
     const v = new DataView(b.buffer);
-    for (let o = 0; o + 14 <= b.length; o += 14) {
+    const size = n > 0 && b.length % n === 0 && b.length / n >= 14 ? b.length / n : 14;
+    for (let o = 0; o + size <= b.length; o += size) {
       out.push({
         t: v.getUint16(o, true), lat: v.getInt32(o + 2, true) / 1e7, lon: v.getInt32(o + 6, true) / 1e7,
         alt: v.getInt16(o + 10, true) / 10, acc: v.getUint8(o + 12) / 10, sats: v.getUint8(o + 13),
+        hdop: size >= 15 ? v.getUint8(o + 14) / 10 : null,
       });
     }
     return out;
@@ -1062,12 +1066,12 @@ const flight = {
   },
   gpx() {
     const pts = this.recs.map((r) => `<trkpt lat="${r.lat.toFixed(7)}" lon="${r.lon.toFixed(7)}"><ele>${r.alt}</ele>`
-      + `${this.startUnix ? `<time>${this.iso(r)}</time>` : ''}<sat>${r.sats}</sat><hdop>${r.acc}</hdop></trkpt>`).join('\n');
+      + `${this.startUnix ? `<time>${this.iso(r)}</time>` : ''}<sat>${r.sats}</sat>${r.hdop != null ? `<hdop>${r.hdop}</hdop>` : ''}</trkpt>`).join('\n');
     this.save(this.fileName('gpx'), `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Where R U?" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>I_M_Here flight</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>\n`, 'application/gpx+xml');
   },
   csv() {
-    const rows = this.recs.map((r) => [r.t, this.iso(r), r.lat.toFixed(7), r.lon.toFixed(7), r.alt, r.acc, r.sats].join(','));
-    this.save(this.fileName('csv'), `t_s,utc,lat,lon,alt_m,acc_m,sats\n${rows.join('\n')}\n`, 'text/csv');
+    const rows = this.recs.map((r) => [r.t, this.iso(r), r.lat.toFixed(7), r.lon.toFixed(7), r.alt, r.acc, r.sats, r.hdop ?? ''].join(','));
+    this.save(this.fileName('csv'), `t_s,utc,lat,lon,alt_m,acc_m,sats,hdop\n${rows.join('\n')}\n`, 'text/csv');
   },
   restore() {
     try {
@@ -1286,7 +1290,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1454';
+const APP_VERSION = '2026-11-30.1500';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
