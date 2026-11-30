@@ -179,6 +179,8 @@ class DemoLink {
       this.later(1200, () => { this.link(); this.emit({ ev: 'ack', cmd: 'GPS_FIX', status: 0, param: Number(arg) || 120 }); busy(false); });
       const settle = Number(line.split(' ')[2]) || 0;
       this.later(Math.min(3000 + settle * 100, 9000), () => { log('← GPS result pushed by node (demo)'); this.loc(true, settle + 1); });
+    } else if (cmd === 'clear_mem') {
+      this.later(1500, () => { this.link(); this.emit({ ev: 'ack', cmd: 'CLEAR', status: 0, param: 0 }); busy(false); });
     } else if (cmd === 'ble_on' || cmd === 'ble_off') {
       this.state.ble = cmd === 'ble_on';
       this.later(1200, () => { this.link(); this.emit({ ev: 'ack', cmd: cmd.toUpperCase(), status: 0, param: Number(arg) || 0 }); busy(false); });
@@ -576,7 +578,7 @@ function renderLink() {
 
 // ================================================================ command buttons
 // Blue idle -> yellow while waiting for ImHere -> green (answered) / red (no answer) for 10 s -> blue
-const CMD_OF = { PING: 'ping', GET_LAST: 'get_last', GPS_FIX: 'gps_fix', BLE_ON: 'ble_on', BLE_OFF: 'ble_off', LOG_INFO: 'log_info' };
+const CMD_OF = { PING: 'ping', GET_LAST: 'get_last', GPS_FIX: 'gps_fix', BLE_ON: 'ble_on', BLE_OFF: 'ble_off', LOG_INFO: 'log_info', CLEAR: 'clear_mem' };
 // Until Where R U? transmits (it may still be busy with a previous command); after that its own
 // "sent" event gives the exact wait: worst-case answer time + ~2.8 s, then it reports failed.
 const CMD_TIMEOUT_S = 30;
@@ -1089,6 +1091,53 @@ const flight = {
   },
 };
 
+// ================================================================ clear location memory
+// Asks I_M_Here (over LoRa) to forget its last position and delete both flight logs. Only after it confirms
+// is this browser's copy wiped too, so a lost packet never leaves the two out of step.
+const CLEAR_BTN = $('btnClearMem') ? $('btnClearMem').innerHTML : '';
+const clearMem = {
+  pending: false, timer: null,
+  ask() {
+    if (!S.link) { log('אין חיבור ל-⁨Where R U?⁩'); return; }
+    if (this.pending) { log('⏳ עדיין ממתין לאישור המחיקה'); return; }
+    if (flight.running || pingLoop.running || hunt.on) { log('לעצור קודם הורדת לוג / פינג רצוף / חיפוש'); return; }
+    const dlg = $('clearDlg');
+    dlg.returnValue = '';
+    dlg.onclose = () => { if (dlg.returnValue === 'ok') this.send(); else log('מחיקת הזיכרון בוטלה'); };
+    dlg.showModal();
+  },
+  async send() {
+    this.pending = true;
+    $('btnClearMem').classList.add('pending');
+    $('btnClearMem').textContent = '⏳ מוחק…';
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.done(false, 'אין תשובה מ-⁨I_M_Here⁩, שום דבר לא נמחק'), CMD_TIMEOUT_S * 1000);
+    if (!(await send('clear_mem'))) this.done(false, 'לא נשלח ל-⁨Where R U?⁩');
+  },
+  done(ok, why = 'נדחה') {
+    if (!this.pending) return;
+    clearTimeout(this.timer);
+    this.pending = false;
+    const b = $('btnClearMem');
+    b.classList.remove('pending');
+    b.innerHTML = CLEAR_BTN;
+    if (!ok) { log(`✗ מחיקת הזיכרון: ${why}`); return; }
+    S.node = null;
+    try { localStorage.removeItem('lastNode'); } catch { /* storage unavailable */ }
+    nodeMarker.remove(); nodeCircle.remove(); joinLine.remove();
+    setDetails($('fixDetails'), [['סטטוס', 'הזיכרון נמחק: אין מיקום שמור']]);
+    flightPts.clear();
+    flight.recs = [];
+    flight.hide();
+    $('fixAge').textContent = 'אין מיקום שמור';
+    $('distance').textContent = '—';
+    $('bearing').textContent = '';
+    $('btnNavigate').hidden = true;
+    $('arrow').classList.add('unknown');
+    log('🗑 זיכרון המיקום נמחק ב-⁨I_M_Here⁩ ובדפדפן');
+  },
+};
+
 function failAllPending(why) {
   Object.keys(cmdState).forEach((c) => { if (cmdState[c].pending) cmdDone(c, false, why); });
 }
@@ -1129,6 +1178,7 @@ function onEvent(e) {
       log(`✓ ${e.cmd} ${e.status === 0 ? 'אושר' : 'נדחה'}${extra}`);
       // GPS check stays yellow until the search result is pushed
       if (e.cmd === 'GPS_FIX') { if (e.status === 0) cmdExtend('gps_fix', e.param + Number($('gpsWindow').value) + 60); else cmdDone('gps_fix', false, 'נדחה'); }
+      else if (e.cmd === 'CLEAR') clearMem.done(e.status === 0);
       else if (CMD_OF[e.cmd]) cmdDone(CMD_OF[e.cmd], e.status === 0, 'נדחה');
       break;
     }
@@ -1290,7 +1340,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1708';
+const APP_VERSION = '2026-11-30.1728';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
@@ -1343,6 +1393,7 @@ function init() {
     if (pingLoop.running) pingLoop.stop(); else pingLoop.start();
   };
   $('btnFlightGet').onclick = () => (flight.running ? flight.stop('נעצר ידנית') : flight.start());
+  $('btnClearMem').onclick = () => clearMem.ask();
   $('btnGpx').onclick = () => flight.gpx();
   $('btnCsv').onclick = () => flight.csv();
   $('btnTrackClear').onclick = () => flight.hide();
