@@ -535,7 +535,7 @@ function renderNode(fit) {
   setDetails($('fixDetails'), [
     ['סטטוס', `${esc(JOB_TEXT[e.job] ?? e.job)} <span class="badge ${e.fresh ? 'fresh' : ''}">${e.boot ? 'מיקום ראשון אחרי הדלקה' : e.fresh ? 'חדש' : 'שמור'}</span>`],
     ['קואורדינטות', `<span id="coordVal">${e.lat.toFixed(e.hacc > 0 ? 7 : 6)}, ${e.lon.toFixed(e.hacc > 0 ? 7 : 6)}</span>`],
-    ['לוויינים', `<b>${e.used}</b> בשימוש · ${e.view} נראו · ${e.tracked} במעקב`],
+    ['לוויינים / HDOP', `<b>${e.used}</b> בשימוש · ${e.view} נראו · ${e.tracked} במעקב · HDOP <b>${e.hdop}</b>`],
     ['דיוק משוער', `~${fmtAcc(accM(e))} מ׳${e.hacc > 0 ? ' (לפי מקלט ה-GPS)' : ''}`],
     ['עדכונים בחיפוש', e.avg ? `${e.avg} (נשלח האחרון)` : '—'],
     ['גובה', `${e.alt} מ׳`],
@@ -1286,7 +1286,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1446';
+const APP_VERSION = '2026-11-30.1454';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
