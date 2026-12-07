@@ -486,8 +486,8 @@ const flightPts = {
     $('ptsBody').innerHTML = this.pts.slice().reverse().map((p) => `<tr data-n="${p.n}">`
       + `<td><span class="pt-badge">${p.n}</span></td>`
       + `<td>${new Date(p.at).toLocaleTimeString('he-IL', { hour12: false })}${p.boot ? ' ⭐' : ''}</td>`
-      + `<td class="ltr">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</td>`
-      + `<td>${p.alt} מ׳</td><td>±${fmtAcc(p.acc)} מ׳</td><td>${p.used}</td><td>${p.hdop ?? '—'}</td></tr>`).join('');
+      + `<td class="ltr">${p.lat.toFixed(5)}<br>${p.lon.toFixed(5)}</td>`
+      + `<td>${p.alt}</td><td>±${fmtAcc(p.acc)}</td><td>${p.used}${p.hdop != null ? ` · ${Number(p.hdop).toFixed(1)}` : ''}</td></tr>`).join('');
   },
   focus(n) {
     const p = this.pts.find((q) => q.n === n);
@@ -1386,7 +1386,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-11-30.1856';
+const APP_VERSION = '2026-12-07.1225';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
