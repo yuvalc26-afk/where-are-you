@@ -585,12 +585,21 @@ function renderLink() {
       f & FLAG.HAS_FIX ? 'יש מיקום' : 'אין מיקום',
     ].join(' · ')]);
   }
-  if (lastBatt) {
-    const p = battPct(lastBatt.mv), col = p > 50 ? 'var(--ok)' : p > 20 ? 'var(--warn)' : 'var(--bad)';
-    rows.push(['סוללת ⁨I_M_Here⁩', `<b style="color:${col}">${(lastBatt.mv / 1000).toFixed(2)}V · ~${p}%</b>`
-      + ` <span class="muted">(נמדד ${new Date(lastBatt.at).toLocaleTimeString('he-IL', { hour12: false })})</span>`]);
-  }
   if (rows.length) setDetails($('linkDetails'), rows);
+  renderBatt();
+}
+// Battery card under the location card: icon filled to the charge, green / orange / red
+function renderBatt() {
+  if (!lastBatt) return;
+  const p = battPct(lastBatt.mv), col = p > 50 ? 'var(--ok)' : p > 20 ? 'var(--warn)' : 'var(--bad)';
+  $('battCard').hidden = false;
+  const fill = $('battFill');
+  fill.setAttribute('width', String(Math.max(2, Math.round(46 * p / 100))));
+  fill.style.fill = col;
+  $('battPctTxt').textContent = `${p}%`;
+  $('battVal').textContent = `${p}% · ${(lastBatt.mv / 1000).toFixed(2)}V`;
+  $('battVal').style.color = col;
+  $('battWhen').textContent = `נמדד ב-${new Date(lastBatt.at).toLocaleTimeString('he-IL', { hour12: false })} (מתעדכן בכל פינג)`;
 }
 
 // ================================================================ command buttons
@@ -1402,7 +1411,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-12-17.1636';
+const APP_VERSION = '2026-12-17.1831';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;

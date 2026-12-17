@@ -266,3 +266,13 @@ button.danger-soft { background: transparent; border-color: var(--bad); color: v
 .flight-list tr.sel { background: rgba(37, 99, 235, 0.16); font-weight: 600; }
 .flight-list tr.empty td { opacity: 0.55; }
 #flightInfo { overflow-x: auto; }
+
+/* Battery card (under the location card) */
+.batt-card { display: flex; align-items: center; gap: 14px; }
+.batt-icon { width: 84px; height: 42px; flex: none; }
+.batt-shell { fill: none; stroke: currentColor; stroke-width: 2.5; opacity: .75; }
+.batt-tip { fill: currentColor; opacity: .75; }
+#battFill { transition: width .4s, fill .4s; }
+.batt-title { font-weight: 600; }
+#battVal { font-size: 1.15em; }
+.batt-pct { font: 700 13px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 2.5px; direction: ltr; }

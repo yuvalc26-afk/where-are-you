@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a">
   <title>Where R U?</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=2026-12-17.1636">
+  <link rel="stylesheet" href="style.css?v=2026-12-17.1831">
 </head>
 <body>
   <header class="topbar">
@@ -131,6 +131,19 @@
         <dl id="fixDetails" class="details"><dt>—</dt><dd>עוד לא התקבל מיקום</dd></dl>
       </div>
 
+      <div id="battCard" class="card batt-card" hidden>
+        <svg class="batt-icon" viewBox="0 0 64 32" aria-hidden="true">
+          <rect x="2" y="3" width="54" height="26" rx="5" class="batt-shell"></rect>
+          <rect x="57" y="10" width="5" height="12" rx="2" class="batt-tip"></rect>
+          <rect id="battFill" x="6" y="7" width="46" height="18" rx="2"></rect>
+          <text id="battPctTxt" x="29" y="21.5" text-anchor="middle" class="batt-pct">—</text>
+        </svg>
+        <div class="batt-text">
+          <div><span class="batt-title">סוללת <bdi>I_M_Here</bdi></span> <b id="battVal">—</b></div>
+          <div id="battWhen" class="muted"></div>
+        </div>
+      </div>
+
       <div class="card">
         <h2>קשר LoRa</h2>
         <div class="rate">
@@ -152,7 +165,7 @@
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=2026-12-17.1636"></script>
+  <script src="app.js?v=2026-12-17.1831"></script>
   <dialog id="clearDlg" class="confirm-dlg">
     <form method="dialog">
       <h3>⚠️ מחיקת זיכרון המיקום</h3>
