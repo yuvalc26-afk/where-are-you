@@ -558,7 +558,17 @@ function renderNode(fit) {
   if (fit) fitBoth();
 }
 
-let lastLink = null, lastProfile = null, lastFlags = null;
+let lastLink = null, lastProfile = null, lastFlags = null, lastBatt = null;
+// Li-ion cell: voltage -> rough charge (not linear); only I_M_Here boards with the D2 divider (V7) report it
+const BATT_CURVE = [[4200, 100], [4100, 90], [4000, 80], [3900, 68], [3850, 60], [3800, 50], [3750, 40], [3700, 30], [3600, 20], [3500, 10], [3300, 0]];
+function battPct(mv) {
+  if (mv >= BATT_CURVE[0][0]) return 100;
+  for (let i = 1; i < BATT_CURVE.length; i++) {
+    const [v1, p1] = BATT_CURVE[i - 1], [v2, p2] = BATT_CURVE[i];
+    if (mv >= v2) return Math.round(p2 + (p1 - p2) * (mv - v2) / (v1 - v2));
+  }
+  return 0;
+}
 function renderLink() {
   const rows = [];
   if (lastProfile) rows.push(['קצב', `#${lastProfile.idx} · ${esc(lastProfile.name)} · ${lastProfile.bps} bit/s`]);
@@ -574,6 +584,11 @@ function renderLink() {
       f & FLAG.LOGGING ? 'מקליט לוג טיסה (5 הדקות הראשונות)' : f & FLAG.GPS_BUSY ? 'מחפש GPS' : 'GPS במנוחה',
       f & FLAG.HAS_FIX ? 'יש מיקום' : 'אין מיקום',
     ].join(' · ')]);
+  }
+  if (lastBatt) {
+    const p = battPct(lastBatt.mv), col = p > 50 ? 'var(--ok)' : p > 20 ? 'var(--warn)' : 'var(--bad)';
+    rows.push(['סוללת ⁨I_M_Here⁩', `<b style="color:${col}">${(lastBatt.mv / 1000).toFixed(2)}V · ~${p}%</b>`
+      + ` <span class="muted">(נמדד ${new Date(lastBatt.at).toLocaleTimeString('he-IL', { hour12: false })})</span>`]);
   }
   if (rows.length) setDetails($('linkDetails'), rows);
 }
@@ -1229,7 +1244,8 @@ function onEvent(e) {
       break;
     }
     case 'pong':
-      log(`✓ פינג: זמן פעולה ${fmtDur(e.uptime)}${e.ble_left ? `, BLE עוד ${fmtDur(e.ble_left)}` : ''}${e.batt_mv ? `, סוללה ${(e.batt_mv / 1000).toFixed(2)}V` : ''}`);
+      log(`✓ פינג: זמן פעולה ${fmtDur(e.uptime)}${e.ble_left ? `, BLE עוד ${fmtDur(e.ble_left)}` : ''}${e.batt_mv ? `, סוללה ${(e.batt_mv / 1000).toFixed(2)}V (~${battPct(e.batt_mv)}%)` : ''}`);
+      if (e.batt_mv > 0) lastBatt = { mv: e.batt_mv, at: Date.now() };
       lastFlags = e.flags; renderLink();
       if (e.flags & FLAG.LOGGING) winTimer.sync(WINDOW_S - e.uptime);
       if (pingLoop.running) pingLoop.result(true);
@@ -1386,7 +1402,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-12-07.1225';
+const APP_VERSION = '2026-12-17.1636';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
