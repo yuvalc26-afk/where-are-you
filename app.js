@@ -666,18 +666,24 @@ function paintScore(el, s) {
   el.style.color = s ? '#fff' : '';
 }
 
+// The signal box is shown twice: under the ping button and under the continuous ping (debug card)
+const Q_SUFFIX = ['', '2'];
 // no answer: neither side has a reading for this exchange
 function clearQuality() {
-  ['qUp', 'qDown'].forEach((id) => { $(id).textContent = '— אין תשובה'; });
-  paintScore($('qUpScore'), null);
-  paintScore($('qDownScore'), null);
+  for (const x of Q_SUFFIX) {
+    ['qUp', 'qDown'].forEach((id) => { $(id + x).textContent = '— אין תשובה'; });
+    paintScore($('qUpScore' + x), null);
+    paintScore($('qDownScore' + x), null);
+  }
 }
 
 function renderQuality(e) {
-  $('qUp').innerHTML = `<b>${Math.round(e.up_rssi)} dBm</b><small>SNR ${e.up_snr.toFixed(1)} dB</small>`;
-  $('qDown').innerHTML = `<b>${Math.round(e.down_rssi)} dBm</b><small>SNR ${e.down_snr.toFixed(1)} dB</small>`;
-  paintScore($('qUpScore'), linkScore(e.up_rssi, e.up_snr));
-  paintScore($('qDownScore'), linkScore(e.down_rssi, e.down_snr));
+  for (const x of Q_SUFFIX) {
+    $('qUp' + x).innerHTML = `<b>${Math.round(e.up_rssi)} dBm</b><small>SNR ${e.up_snr.toFixed(1)} dB</small>`;
+    $('qDown' + x).innerHTML = `<b>${Math.round(e.down_rssi)} dBm</b><small>SNR ${e.down_snr.toFixed(1)} dB</small>`;
+    paintScore($('qUpScore' + x), linkScore(e.up_rssi, e.up_snr));
+    paintScore($('qDownScore' + x), linkScore(e.down_rssi, e.down_snr));
+  }
 }
 
 // ================================================================ continuous ping
@@ -1411,7 +1417,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-12-17.2048';
+const APP_VERSION = '2026-12-17.2122';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;
