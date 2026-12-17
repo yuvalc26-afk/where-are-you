@@ -759,7 +759,7 @@ const pingLoop = {
 // ================================================================ search mode
 // Runs in Where R U? itself (hunt_start / hunt_stop): a bare last-location request (4 bytes) every 10 s until
 // I_M_Here answers twice, with or without a fix, or until stopped here. The "hunt" events only mirror its state.
-const HUNT_BTN = 'חיפוש: בקשת מיקום כל 10 ש׳ עד 2 תשובות ▶';
+const HUNT_BTN = 'הפעלה לפני הדלקת מערכת ▶';   // search: a last-location request every 10 s until 2 answers
 const hunt = {
   on: false, startTimer: null, greenTimer: null,
   start() {
@@ -781,10 +781,10 @@ const hunt = {
     b.classList.toggle('on', e.on);
     b.classList.toggle('got', got);
     if (!e.on && got) this.greenTimer = setTimeout(() => b.classList.remove('got'), RESULT_SHOW_MS);
-    b.textContent = e.on ? 'עצור חיפוש ■' : HUNT_BTN;
+    b.textContent = e.on ? 'מחכה להדלקת המערכת... (לחץ לעצירה) ■' : HUNT_BTN;
     $('huntStats').hidden = false;
     const state = e.on ? 'פועל' : e.reason === 'done' ? `✓ הסתיים: התקבלו ${e.need} תשובות מיקום` : 'נעצר';
-    $('huntStats').innerHTML = `<div><b>חיפוש ${state}</b></div>`
+    $('huntStats').innerHTML = `<div><b>הפעלה לפני הדלקה: ${state}</b></div>`
       + `<div>נשלחו ${e.sent} בקשות · תשובות מיקום ${e.locs}/${e.need}</div>`;
     if (!wasOn && e.on) log(`▶ חיפוש התחיל: בקשת מיקום כל ${e.period_s} ש׳ עד ${e.need} תשובות`);
     if (wasOn && !e.on) log(e.reason === 'done' ? `✓ החיפוש הסתיים: התקבלו ${e.locs} תשובות מיקום` : '■ החיפוש נעצר');
@@ -1411,7 +1411,7 @@ function startCompass() {
 
 // ================================================================ wiring
 // Stamped by tools/bump_web_version.py on every publish; shown in the log header
-const APP_VERSION = '2026-12-17.1837';
+const APP_VERSION = '2026-12-17.2048';
 
 function init() {
   $('appVer').textContent = `גרסה ${APP_VERSION}`;

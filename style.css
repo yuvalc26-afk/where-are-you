@@ -276,3 +276,5 @@ button.danger-soft { background: transparent; border-color: var(--bad); color: v
 .batt-title { font-weight: 600; }
 #battVal { font-size: 1.15em; }
 .batt-pct { font: 700 13px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 2.5px; direction: ltr; }
+button.loop.wide { width: 100%; }
+.card.debug h2 { color: var(--muted, #888); }
